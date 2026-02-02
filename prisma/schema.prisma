@@ -1,0 +1,135 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id                     Int               @id @default(autoincrement())
+  email                  String            @unique
+  password               String
+  firstname              String
+  lastname               String
+  isOnline               Boolean           @default(true)
+  refresh_token          String?
+  refresh_token_expiry   DateTime?
+  last_login             DateTime?
+
+  roleId                 Int
+  role                   Role              @relation(fields: [roleId], references: [id])
+
+  permissions            UserPermission[]  // optional overrides
+  sessions               Session[]
+
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  @@index([email])
+}
+
+model Role {
+  id              Int               @id @default(autoincrement())
+  name            String            @unique
+  description     String?
+
+  users           User[]            // users assigned this role
+  permissions     RolePermission[]
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([name])
+}
+
+model Permission {
+  id              Int                 @id @default(autoincrement())
+  resource        String
+  action          String
+
+  roles           RolePermission[]
+  users           UserPermission[]
+  menus           MenuPermission[]
+
+  @@unique([resource, action])
+  @@index([resource])
+  @@index([action])
+}
+
+model RolePermission {
+  id            Int          @id @default(autoincrement())
+  roleId        Int
+  permissionId  Int
+
+  role          Role         @relation(fields: [roleId], references: [id])
+  permission    Permission   @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+model UserPermission {
+  id            Int          @id @default(autoincrement())
+  userId        Int
+  permissionId  Int
+
+  user          User         @relation(fields: [userId], references: [id])
+  permission    Permission   @relation(fields: [permissionId], references: [id])
+
+  @@unique([userId, permissionId])
+  @@index([userId])
+  @@index([permissionId])
+}
+
+model Menu {
+  id            Int              @id @default(autoincrement())
+  label         String
+  icon          String?
+  url           String?
+  order         Int              @default(0)
+
+  parentId      Int?
+  parent        Menu?            @relation("MenuHierarchy", fields: [parentId], references: [id])
+  children      Menu[]           @relation("MenuHierarchy")
+
+  permissions   MenuPermission[]
+
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([parentId])
+  @@index([label])
+}
+
+model MenuPermission {
+  id             Int           @id @default(autoincrement())
+  menuId         Int
+  permissionId   Int
+
+  menu           Menu          @relation(fields: [menuId], references: [id])
+  permission     Permission    @relation(fields: [permissionId], references: [id])
+
+  @@unique([menuId, permissionId])
+  @@index([menuId])
+  @@index([permissionId])
+}
+
+model Session {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  token      String    @unique
+  expiresAt  DateTime
+
+  user       User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
