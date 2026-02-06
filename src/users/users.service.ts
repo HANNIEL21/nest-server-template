@@ -9,16 +9,25 @@ import { paginate, searchQuery } from 'src/common/utils/query.util';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  private readonly userSelect = {
+    id: true,
+    firstname: true,
+    lastname: true,
+    email: true,
+    roleId: true,
+    last_login: true,
+  };
+
   async create(dto: CreateUserDto) {
     try {
-      const existing = await this.prisma.user.findUnique({
+      const exists = await this.prisma.user.findUnique({
         where: { email: dto.email },
       });
 
-      if (existing) {
+      if (exists) {
         return {
           status: 400,
-          message: `User ${dto.email} already exists.`,
+          message: `User with email ${dto.email} already exists.`,
         };
       }
 
@@ -32,13 +41,7 @@ export class UsersService {
           password: hashedPassword,
           roleId: dto.roleId,
         },
-        select: {
-          id: true,
-          firstname: true,
-          lastname: true,
-          email: true,
-          roleId: true,
-        },
+        select: this.userSelect,
       });
 
       return {
@@ -54,13 +57,13 @@ export class UsersService {
     }
   }
 
-  async findAll(query?: { page?: number; limit?: number; search?: string }) {
+  async findAll(page = 1, limit = 20, search = '') {
     try {
-      const { page = 1, limit = 10, search = '' } = query || {};
-
       const { skip, take } = paginate(page, limit);
 
-      const where = searchQuery(search, ['firstname', 'lastname', 'email']);
+      const where = search
+        ? searchQuery(search, ['firstname', 'lastname', 'email'])
+        : {};
 
       const [users, total] = await Promise.all([
         this.prisma.user.findMany({
@@ -68,14 +71,7 @@ export class UsersService {
           skip,
           take,
           orderBy: { createdAt: 'desc' },
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-            email: true,
-            last_login: true,
-            roleId: true,
-          },
+          select: this.userSelect,
         }),
         this.prisma.user.count({ where }),
       ]);
@@ -85,10 +81,10 @@ export class UsersService {
         message: 'Users fetched successfully.',
         data: users,
         meta: {
-          currentPage: page,
-          perPage: limit,
+          page,
+          limit,
           total,
-          totalPages: Math.ceil(total / limit),
+          pages: Math.ceil(total / limit),
         },
       };
     } catch (error) {
@@ -103,14 +99,7 @@ export class UsersService {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id },
-        select: {
-          id: true,
-          firstname: true,
-          lastname: true,
-          email: true,
-          last_login: true,
-          roleId: true,
-        },
+        select: this.userSelect,
       });
 
       if (!user) {
@@ -135,32 +124,27 @@ export class UsersService {
 
   async update(id: number, dto: UpdateUserDto) {
     try {
-      const user = await this.prisma.user.findUnique({ where: { id } });
+      const exists = await this.prisma.user.findUnique({
+        where: { id },
+      });
 
-      if (!user) {
+      if (!exists) {
         return {
           status: 404,
           message: 'User not found.',
         };
       }
 
-      let updateData: any = { ...dto };
+      const data: any = { ...dto };
 
-      // Hash password if included
       if (dto.password) {
-        updateData.password = await bcrypt.hash(dto.password, 10);
+        data.password = await bcrypt.hash(dto.password, 10);
       }
 
       const updated = await this.prisma.user.update({
         where: { id },
-        data: updateData,
-        select: {
-          id: true,
-          firstname: true,
-          lastname: true,
-          email: true,
-          roleId: true,
-        },
+        data,
+        select: this.userSelect,
       });
 
       return {
@@ -178,9 +162,11 @@ export class UsersService {
 
   async remove(id: number) {
     try {
-      const user = await this.prisma.user.findUnique({ where: { id } });
+      const exists = await this.prisma.user.findUnique({
+        where: { id },
+      });
 
-      if (!user) {
+      if (!exists) {
         return {
           status: 404,
           message: 'User not found.',
