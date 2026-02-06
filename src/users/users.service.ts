@@ -81,10 +81,10 @@ export class UsersService {
         message: 'Users fetched successfully.',
         data: users,
         meta: {
-          page,
-          limit,
+          currentPage: page,
+          perPage: limit,
           total,
-          pages: Math.ceil(total / limit),
+          totalPages: Math.ceil(total / limit),
         },
       };
     } catch (error) {

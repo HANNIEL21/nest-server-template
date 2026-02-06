@@ -86,10 +86,10 @@ export class RolesService {
         status: 200,
         message: 'Roles fetched.',
         meta: {
-          page,
-          limit,
+          currentPage: page,
+          perPage: limit,
           total,
-          pages: Math.ceil(total / limit),
+          totalPages: Math.ceil(total / limit),
         },
         data,
       };
