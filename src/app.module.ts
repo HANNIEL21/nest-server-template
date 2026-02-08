@@ -16,13 +16,14 @@ import { ConfigModule } from '@nestjs/config';
       isGlobal: true, // Makes ConfigService available globally
       envFilePath: '.env',
     }),
+    PrismaModule,
     AuthModule, 
     UsersModule, 
     RolesModule, 
     PermissionsModule, 
     MenuModule, 
     SessionModule, 
-    PrismaModule],
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
