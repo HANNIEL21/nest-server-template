@@ -1,7 +1,11 @@
+// src/permissions/entities/permission.entity.ts
 export class Permission {
   id: number;
-  resource: string; // e.g., "users", "posts", "roles"
-  action: string; // e.g., "view", "create", "edit", "delete"
-  createdAt?: Date;
-  updatedAt?: Date;
+  resource: string;
+  action: string;
+  category?: string;
+  module?: string;
+  deletedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }

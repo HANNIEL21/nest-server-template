@@ -14,6 +14,14 @@ datasource db {
   provider = "mysql"
 }
 
+enum AccessLevel {
+  NONE
+  VIEW
+  EDIT
+  DELETE
+  ADMIN
+}
+
 model User {
   id                     Int               @id @default(autoincrement())
   email                  String            @unique
@@ -26,10 +34,13 @@ model User {
   last_login             DateTime?
 
   roleId                 Int
-  role                   Role              @relation(fields: [roleId], references: [id])
+  role                   Role              @relation(fields: [roleId], references: [id], onDelete: Restrict)
 
-  permissions            UserPermission[]  // optional overrides
+  permissions            UserPermission[]
   sessions               Session[]
+
+  deletedAt              DateTime?
+  isActive               Boolean           @default(true)
 
   createdAt              DateTime          @default(now())
   updatedAt              DateTime          @updatedAt
@@ -43,36 +54,61 @@ model Role {
   description     String?
   slug            String?
 
-  users           User[]            // users assigned this role
+  users           User[]
   permissions     RolePermission[]
+
+  parentId        Int?
+  parent          Role?             @relation("RoleHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  children        Role[]            @relation("RoleHierarchy")
+  inheritsPermissions Boolean        @default(true)
+
+  isDefault       Boolean           @default(false)
+  isSystem        Boolean           @default(false)
+
+  deletedAt       DateTime?
+  isActive        Boolean           @default(true)
 
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
   @@index([name])
+  @@index([parentId])
 }
 
 model Permission {
   id              Int                 @id @default(autoincrement())
   resource        String
   action          String
+  category        String?
+  module          String?
 
   roles           RolePermission[]
   users           UserPermission[]
   menus           MenuPermission[]
 
+  deletedAt       DateTime?
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
   @@unique([resource, action])
   @@index([resource])
   @@index([action])
+  @@index([category])
+  @@index([module])
 }
 
 model RolePermission {
   id            Int          @id @default(autoincrement())
   roleId        Int
   permissionId  Int
+  accessLevel   AccessLevel  @default(VIEW)
 
-  role          Role         @relation(fields: [roleId], references: [id])
-  permission    Permission   @relation(fields: [permissionId], references: [id])
+  role          Role         @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission   @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@unique([roleId, permissionId])
   @@index([roleId])
@@ -83,9 +119,13 @@ model UserPermission {
   id            Int          @id @default(autoincrement())
   userId        Int
   permissionId  Int
+  accessLevel   AccessLevel  @default(VIEW)
 
-  user          User         @relation(fields: [userId], references: [id])
-  permission    Permission   @relation(fields: [permissionId], references: [id])
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission    Permission   @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@unique([userId, permissionId])
   @@index([userId])
@@ -100,10 +140,12 @@ model Menu {
   order         Int              @default(0)
 
   parentId      Int?
-  parent        Menu?            @relation("MenuHierarchy", fields: [parentId], references: [id])
+  parent        Menu?            @relation("MenuHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
   children      Menu[]           @relation("MenuHierarchy")
 
   permissions   MenuPermission[]
+
+  deletedAt     DateTime?
 
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
@@ -116,9 +158,14 @@ model MenuPermission {
   id             Int           @id @default(autoincrement())
   menuId         Int
   permissionId   Int
+  isVisible      Boolean       @default(true)
+  requiresExactMatch Boolean   @default(false)
 
-  menu           Menu          @relation(fields: [menuId], references: [id])
-  permission     Permission    @relation(fields: [permissionId], references: [id])
+  menu           Menu          @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  permission     Permission    @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   @@unique([menuId, permissionId])
   @@index([menuId])
@@ -131,7 +178,24 @@ model Session {
   token      String    @unique
   expiresAt  DateTime
 
-  user       User      @relation(fields: [userId], references: [id])
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+model AuditLog {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  action        String
+  entityType    String
+  entityId      Int
+  oldValue      Json?
+  newValue      Json?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime  @default(now())
+  
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }
